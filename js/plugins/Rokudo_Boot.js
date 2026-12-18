@@ -12,11 +12,12 @@
  * 바깥(티스토리) 시작화면으로 돌아가도록 신호를 보냅니다.
  * 티스토리 밖에서 그냥 열면 원래 쯔꾸르 타이틀이 나옵니다.
  * 화면은 항상 창 크기에 맞게 늘어납니다(비율 유지).
+ * ?mode=wait 이면 준비만 해 두고, 바깥에서 「go」 신호가 오면 바로 시작합니다.
  */
 (() => {
 "use strict";
 const inFrame = (() => { try { return window.parent && window.parent !== window; } catch (e) { return true; } })();
-const mode = new URLSearchParams(location.search).get("mode") || "new";
+let mode = new URLSearchParams(location.search).get("mode") || "new";
 const tell = (type, extra) => { if (inFrame) try { window.parent.postMessage(Object.assign({ rokudo: type }, extra || {}), "*"); } catch (e) {} };
 
 // 화면 맞춤: 브라우저(PC)에서도 게임 화면을 창 크기에 맞게 늘림 (비율 유지)
@@ -30,9 +31,23 @@ const _bootStart = Scene_Boot.prototype.start;
 Scene_Boot.prototype.start = function() { fitScreen(); _bootStart.apply(this, arguments); };
 window.addEventListener("resize", () => setTimeout(fitScreen, 0));
 
+// 미리 불러두기: 티스토리가 ?mode=wait 로 미리 열어두면, 엔진·데이터를 다 읽은 뒤
+// 「새 게임/이어하기」 신호(go)가 올 때까지 기다렸다가 바로 시작 → 로딩 화면이 거의 안 보임
+let goWaiting = null, goPending = null;
+window.addEventListener("message", e => {
+    const d = e.data || {};
+    if (d.rokudo !== "go") return;
+    try { if (WebAudio._context && WebAudio._context.state !== "running") WebAudio._context.resume(); } catch (_) {}
+    if (goWaiting) { const f = goWaiting; goWaiting = null; f(d.mode || "new"); } else goPending = d.mode || "new";
+});
 const _start = Scene_Boot.prototype.startNormalGame;
 Scene_Boot.prototype.startNormalGame = function() {
     if (!inFrame) return _start.call(this);
+    if (mode === "wait") {
+        const go = m => { mode = m; this.startNormalGame(); };
+        if (goPending) { const m = goPending; goPending = null; return go(m); }
+        goWaiting = go; tell("ready"); return;
+    }
     this.checkPlayerLocation();
     if (mode === "continue" && DataManager.isAnySavefileExists()) {
         DataManager.loadGame(DataManager.latestSavefileId()).then(() => {
@@ -65,6 +80,7 @@ DataManager.saveGame = function(id) {
 const _upd = Scene_Map.prototype.start;
 Scene_Map.prototype.start = function() {
     _upd.call(this);
+    if (!window.__rkShown) { window.__rkShown = true; tell("shown"); }
     const R = window.RokudoRec;
     if (R && !R._tolds) { R._tolds = true; const add = R.add.bind(R); R.add = id => { add(id); tell("rec", { id: id }); }; }
 };
