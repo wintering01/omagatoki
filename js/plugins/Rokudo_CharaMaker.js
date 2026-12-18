@@ -297,13 +297,13 @@ RCM.UI = {
         };
         this._closed = false;
         const onKey = e => {
-            const k = e.key; let used = true;
+            const k = ({ w: "ArrowUp", W: "ArrowUp", a: "ArrowLeft", A: "ArrowLeft", s: "ArrowDown", S: "ArrowDown", d: "ArrowRight", D: "ArrowRight" })[e.key] || e.key; let used = true;
             if (k === "ArrowLeft") { if (focus < rows.length) step(rows[focus], -1); }
             else if (k === "ArrowRight") { if (focus < rows.length) step(rows[focus], 1); }
             else if (k === "ArrowUp") setFocus((focus + rows.length) % (rows.length + 1));
             else if (k === "ArrowDown") setFocus((focus + 1) % (rows.length + 1));
             else if (k === "Enter" || k === " " || k === "z" || k === "Z") { if (focus === rows.length) finish(); else setFocus(focus + 1); }
-            else if (k === "Tab" || k === "s" || k === "S") setSex(st.sex === "F" ? "M" : "F");
+            else if (k === "Tab") setSex(st.sex === "F" ? "M" : "F");
             else used = false;
             if (used || /^(Escape|x|X|Shift|Control|PageUp|PageDown|q|w|Q|W)$/.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); }
         };

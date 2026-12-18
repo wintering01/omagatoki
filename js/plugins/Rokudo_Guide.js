@@ -120,7 +120,7 @@ class Sprite_RokudoSkip extends Sprite {
         this.opacity = Math.min(230, this.opacity + 12) - (Math.sin(this._t / 20) + 1) * 20;
         const tx = TouchInput.x, ty = TouchInput.y;
         const hit = TouchInput.isTriggered() && tx >= this.x && tx < this.x + 150 && ty >= this.y && ty < this.y + 34;
-        if (hit || Input.isTriggered("pagedown")) this.skip(t);
+        if (hit || Input.isTriggered("pagedown") || (Input.isTriggered("up") && window.__rkW)) this.skip(t);
     }
     skip(t) {
         this._used = true; SoundManager.playOk();

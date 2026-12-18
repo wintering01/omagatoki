@@ -12,6 +12,7 @@
  * 바깥(티스토리) 시작화면으로 돌아가도록 신호를 보냅니다.
  * 티스토리 밖에서 그냥 열면 원래 쯔꾸르 타이틀이 나옵니다.
  * 화면은 항상 창 크기에 맞게 늘어납니다(비율 유지).
+ * WASD로도 움직일 수 있습니다(W는 프롤로그 건너뛰기 겸용).
  * ?mode=wait 이면 준비만 해 두고, 바깥에서 「go」 신호가 오면 바로 시작합니다.
  */
 (() => {
@@ -19,6 +20,11 @@
 const inFrame = (() => { try { return window.parent && window.parent !== window; } catch (e) { return true; } })();
 let mode = new URLSearchParams(location.search).get("mode") || "new";
 const tell = (type, extra) => { if (inFrame) try { window.parent.postMessage(Object.assign({ rokudo: type }, extra || {}), "*"); } catch (e) {} };
+
+// WASD 이동: W↑ A← S↓ D→ (방향키와 같이 씀). W는 프롤로그 「건너뛰기」 키도 겸함
+Object.assign(Input.keyMapper, { 87: "up", 65: "left", 83: "down", 68: "right" });
+window.addEventListener("keydown", e => { if (e.keyCode === 87) window.__rkW = true; });
+window.addEventListener("keyup", e => { if (e.keyCode === 87) window.__rkW = false; });
 
 // 화면 맞춤: 브라우저(PC)에서도 게임 화면을 창 크기에 맞게 늘림 (비율 유지)
 // 쯔꾸르 기본값은 PC 브라우저에서 원래 크기(816×624)로만 그려서 테두리가 생김
