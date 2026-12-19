@@ -163,3 +163,85 @@ Scene_Map.prototype.start = function() {
         _pmc.call(this, command);
     };
 })();
+
+// ── 시시오도시·잉어는 화면 밖에 있어도 계속 움직이게 (쯔꾸르는 원래 화면 근처 이벤트만 움직임) ──
+(() => {
+    const ALWAYS = /^(시시오도시|잉어)$/;
+    const _near = Game_Event.prototype.isNearTheScreen;
+    Game_Event.prototype.isNearTheScreen = function() {
+        const ev = this.event();
+        return (ev && ALWAYS.test(ev.name)) || _near.call(this);
+    };
+})();
+
+// ── 시시오도시: 12장 각도 그림을 시간에 맞춰 부드럽게 (물 차며 살짝 내려감 → 휙 기울어 쏟음 → 탁! 튕김) ──
+(() => {
+    const playAt = (ev, name, vol) => {
+        if (!$gamePlayer) return;
+        const dx = $gameMap.deltaX(ev.x, $gamePlayer.x), dy = $gameMap.deltaY(ev.y, $gamePlayer.y);
+        const k = Math.max(0, 1 - Math.hypot(dx, dy) / 16); if (k <= 0.02) return;
+        AudioManager.playSe({ name, volume: Math.round(vol * (0.15 + 0.85 * k * k)), pitch: 96 + Math.floor(Math.random() * 9), pan: Math.max(-80, Math.min(80, Math.round(dx * 8))) });
+    };
+    window.RK_playAt = playAt;
+    const ease = t => t * t * t;                       // 처음엔 천천히, 갈수록 빨라짐
+    const frameOf = t => {                             // t: 한 바퀴 안의 프레임 수 → 각도 그림 번호(0=들림 … 11=완전히 기욺)
+        if (t < 200) return Math.min(2, (t / 200) * 2);                       // 물이 차며 조금씩 무거워짐
+        if (t < 220) return 2 + ease((t - 200) / 20) * 9;                     // 휙 기울기
+        if (t < 250) return 11 - Math.sin((t - 220) / 30 * Math.PI) * 0.8;   // 쏟는 동안 살짝 출렁
+        if (t < 258) return 11 - ease((t - 250) / 8) * 11;                    // 빈 통이 탁 떨어져 돌아옴
+        if (t < 272) return Math.sin((t - 258) / 14 * Math.PI) * 1.6;         // 탁 치고 한 번 튕김
+        return 0;
+    };
+    const CYCLE = 280;
+    const _upd = Game_Event.prototype.update;
+    Game_Event.prototype.update = function() {
+        _upd.call(this);
+        const ev = this.event();
+        if (!ev || ev.name !== "시시오도시") return;
+        this._rkT = ((this._rkT === undefined ? 100 : this._rkT) + 1) % CYCLE;
+        const t = this._rkT;
+        if (t === 214) playAt(this, "rk_shishi_pour", 60);
+        if (t === 257) playAt(this, "rk_shishi_tok", 80);
+        this._rkFrame = Math.max(0, Math.min(11, Math.round(frameOf(t))));
+    };
+    const _px = Sprite_Character.prototype.characterPatternX, _py = Sprite_Character.prototype.characterPatternY;
+    Sprite_Character.prototype.characterPatternX = function() { const f = this._character._rkFrame; return f == null ? _px.call(this) : f % 3; };
+    Sprite_Character.prototype.characterPatternY = function() { const f = this._character._rkFrame; return f == null ? _py.call(this) : Math.floor(f / 3); };
+})();
+
+// ── 최적화 ① 화면 색조(톤)가 0일 땐 화면 전체 색 필터를 떼어 냄 → 매 프레임 화면을 한 번 더 그리는 비용 절약 ──
+(() => {
+    const _ubf = Spriteset_Base.prototype.updateBaseFilters;
+    Spriteset_Base.prototype.updateBaseFilters = function() {
+        _ubf.call(this);
+        const t = $gameScreen.tone(), idle = !t[0] && !t[1] && !t[2] && !t[3];
+        if ((this._baseSprite.filters == null) !== idle) this._baseSprite.filters = idle ? null : [this._baseColorFilter];
+    };
+    const _uof = Spriteset_Base.prototype.updateOverallFilters;
+    Spriteset_Base.prototype.updateOverallFilters = function() {
+        _uof.call(this);
+        const idle = !$gameScreen.flashColor()[3] && $gameScreen.brightness() >= 255;
+        if ((this.filters == null) !== idle) this.filters = idle ? null : [this._overallColorFilter];
+    };
+})();
+
+// ── 최적화 ② 설정 → 「가벼운 모드」: 불빛 번짐 그림을 끄고, 잉어·시시오도시는 화면 근처에서만 움직임 ──
+(() => {
+    ConfigManager.rkLite = false;
+    const _make = ConfigManager.makeData, _apply = ConfigManager.applyData;
+    ConfigManager.makeData = function() { const c = _make.call(this); c.rkLite = this.rkLite; return c; };
+    ConfigManager.applyData = function(c) { _apply.call(this, c); this.rkLite = !!c.rkLite; };
+    const _add = Window_Options.prototype.addGeneralOptions;
+    Window_Options.prototype.addGeneralOptions = function() { _add.call(this); this.addCommand("가벼운 모드 (렉 줄이기)", "rkLite"); };
+    const _vis = Sprite_Picture.prototype.updateBitmap;
+    Sprite_Picture.prototype.updateBitmap = function() {
+        _vis.call(this);
+        const p = this.picture();
+        if (p && ConfigManager.rkLite && /^Kujo_.*_glow$/.test(p.name())) this.visible = false;
+    };
+    const _near = Game_Event.prototype.isNearTheScreen;
+    Game_Event.prototype.isNearTheScreen = function() {
+        if (ConfigManager.rkLite) return Game_CharacterBase.prototype.isNearTheScreen.call(this);
+        return _near.call(this);
+    };
+})();
