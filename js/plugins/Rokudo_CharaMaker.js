@@ -210,7 +210,7 @@ RCM.UI = {
         el("div", "sh", pv); el("div", "tip", pv, "눌러서 돌려 보기");
         const rowsBox = el("div", "rcm-rows", body);
         const foot = el("div", "rcm-f", win);
-        el("small", "", foot, "←→ 고르기 · ↑↓ 줄 이동 · 휠로 넘기기");
+        el("small", "", foot, "←→ 하나씩 · Q/E·◀▶·옆으로 밀기 = 한 페이지씩 · ↑↓ 줄 이동");
         const rnd = el("div", "rcm-rnd", foot, "무작위");
         const ok = el("div", "rcm-ok", foot, "이 모습으로");
 
@@ -232,8 +232,19 @@ RCM.UI = {
             const row = el("div", "rcm-row", rowsBox); el("label", "", row, label);
             const L = el("span", "rcm-ar", row, "◀"), strip = el("div", "rcm-strip", row), R = el("span", "rcm-ar", row, "▶");
             const r = { row, strip, key, kind, items: [], values: [] };
-            L.onclick = () => step(r, -1); R.onclick = () => step(r, 1);
+            L.onclick = () => page(r, -1); R.onclick = () => page(r, 1);
             strip.addEventListener("wheel", e => { strip.scrollLeft += (e.deltaY || e.deltaX); }, { passive: true });
+            // 밀어서 넘기기: 줄을 옆으로 쓱 밀면 한 페이지(보이는 만큼) 통째로 넘어감
+            let sx = null, sy = 0, moved = false;
+            strip.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; moved = false; }, true);
+            strip.addEventListener("pointermove", e => { if (sx !== null && Math.abs(e.clientX - sx) > 12) moved = true; }, true);
+            const endSwipe = e => {
+                if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+                if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { setFocus(rows.indexOf(r)); page(r, dx < 0 ? 1 : -1); }
+            };
+            strip.addEventListener("pointerup", endSwipe, true); strip.addEventListener("pointercancel", () => { sx = null; }, true);
+            strip.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+            strip.style.touchAction = "pan-y";
             row.addEventListener("mouseenter", () => setFocus(rows.indexOf(r)));
             rows.push(r); return r;
         };
@@ -273,6 +284,17 @@ RCM.UI = {
             else { thumbToken++; const other = r === rFront ? rRear : rFront; fillThumbs(other); mark(other); }
             if (window.SoundManager) try { SoundManager.playCursor(); } catch (e) {}
         };
+        const perPage = r => {
+            const it = r.items[0]; if (!it) return 1;
+            const w = it.offsetWidth + 4; return Math.max(1, Math.floor(r.strip.clientWidth / w));
+        };
+        const page = (r, d) => {   // 보이는 개수만큼 한 번에 (끝에서는 처음/마지막으로)
+            const vals = r.values, n = vals.length, k = perPage(r);
+            let i = vals.findIndex(v => String(v).toLowerCase() === String(st[r.key]).toLowerCase()); if (i < 0) i = 0;
+            let j = i + d * k;
+            if (j >= n) j = (i === n - 1) ? 0 : n - 1; else if (j < 0) j = (i === 0) ? n - 1 : 0;
+            choose(r, vals[j]);
+        };
         const step = (r, d) => {
             const vals = r.values; let i = vals.findIndex(v => String(v).toLowerCase() === String(st[r.key]).toLowerCase());
             i = i < 0 ? 0 : (i + d + vals.length) % vals.length; choose(r, vals[i]);
@@ -298,8 +320,10 @@ RCM.UI = {
         this._closed = false;
         const onKey = e => {
             const k = ({ w: "ArrowUp", W: "ArrowUp", a: "ArrowLeft", A: "ArrowLeft", s: "ArrowDown", S: "ArrowDown", d: "ArrowRight", D: "ArrowRight" })[e.key] || e.key; let used = true;
-            if (k === "ArrowLeft") { if (focus < rows.length) step(rows[focus], -1); }
-            else if (k === "ArrowRight") { if (focus < rows.length) step(rows[focus], 1); }
+            if (k === "ArrowLeft") { if (focus < rows.length) (e.shiftKey ? page : step)(rows[focus], -1); }
+            else if (k === "ArrowRight") { if (focus < rows.length) (e.shiftKey ? page : step)(rows[focus], 1); }
+            else if (k === "q" || k === "Q" || k === "PageUp") { if (focus < rows.length) page(rows[focus], -1); }
+            else if (k === "e" || k === "E" || k === "PageDown") { if (focus < rows.length) page(rows[focus], 1); }
             else if (k === "ArrowUp") setFocus((focus + rows.length) % (rows.length + 1));
             else if (k === "ArrowDown") setFocus((focus + 1) % (rows.length + 1));
             else if (k === "Enter" || k === " " || k === "z" || k === "Z") { if (focus === rows.length) finish(); else setFocus(focus + 1); }
