@@ -245,3 +245,23 @@ Scene_Map.prototype.start = function() {
         return _near.call(this);
     };
 })();
+
+// ── 최적화 ③ 게임이 한 프레임 진행됐을 때만 화면을 그림 (120·144Hz 모니터에서 같은 화면을 2~3번씩 그리던 것 방지) ──
+(() => {
+    let last = -1;
+    const _can = Graphics._canRender;
+    Graphics._canRender = function() {
+        if (!_can.call(this)) return false;
+        if (this.frameCount === last) return false;
+        last = this.frameCount; return true;
+    };
+})();
+// ── 최적화 ④ 소리 없는 효과(이펙키어)는 애니메이션이 있을 때만 갱신 ──
+(() => {
+    const _ue = SceneManager.updateEffekseer;
+    SceneManager.updateEffekseer = function() {
+        const sc = this._scene, ss = sc && sc._spriteset;
+        if (ss && ss._animationSprites && ss._animationSprites.length === 0) return;
+        _ue.call(this);
+    };
+})();
