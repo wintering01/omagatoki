@@ -310,3 +310,45 @@ Scene_Map.prototype.start = function() {
         for (const b of this._staticBuffers) if (/^(v_|rk_)/.test(b.name)) b.stop();
     };
 })();
+
+// ── 연기: 「연기」 이벤트가 켜지면 문틈에서 부드러운 연기 입자가 피어올라 흔들리며 흩어짐 ──
+(() => {
+    let tex = null;
+    const puff = () => {
+        if (tex) return tex;
+        const b = new Bitmap(32, 32), c = b.context, g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+        g.addColorStop(0, "rgba(236,230,224,0.9)"); g.addColorStop(0.45, "rgba(220,214,208,0.45)"); g.addColorStop(1, "rgba(200,196,192,0)");
+        c.fillStyle = g; c.fillRect(0, 0, 32, 32); b._baseTexture.update(); return (tex = b);
+    };
+    const _cc = Spriteset_Map.prototype.createCharacters;
+    Spriteset_Map.prototype.createCharacters = function() {
+        _cc.call(this);
+        this._rkSmoke = new Sprite(); this._rkPuffs = []; this._rkT = 0; 
+    };
+    const _cp = Spriteset_Map.prototype.createPictures;
+    Spriteset_Map.prototype.createPictures = function() { _cp.call(this); if (this._rkSmoke) this.addChild(this._rkSmoke); };   // 어둠 그림 위에 그려 또렷하게
+    const _up = Spriteset_Map.prototype.update;
+    Spriteset_Map.prototype.update = function() {
+        _up.call(this);
+        if (!this._rkSmoke) return;
+        this._rkT++;
+        const src = $gameMap.events().filter(e => e.characterName() === "!$Kujo_smoke");
+        for (const sp of this._characterSprites) if (sp._character && sp._character.characterName && sp._character.characterName() === "!$Kujo_smoke") sp.visible = false;
+        const tw = $gameMap.tileWidth();
+        for (const e of src) {
+            if (this._rkT % 4 !== 0) continue;
+            const s = new Sprite(puff()); s.anchor.set(0.5, 0.5); s.blendMode = 0;
+            s._ox = e.screenX() - tw * 0.5 + 6 + Math.random() * 6; s._oy = e.screenY() - tw - 4;
+            s._life = 0; s._max = 140 + Math.random() * 60; s._ph = Math.random() * 6.28; s._dr = 0.25 + Math.random() * 0.25;
+            this._rkSmoke.addChild(s); this._rkPuffs.push(s);
+        }
+        for (let i = this._rkPuffs.length - 1; i >= 0; i--) {
+            const s = this._rkPuffs[i], t = ++s._life / s._max;
+            if (t >= 1) { this._rkSmoke.removeChild(s); this._rkPuffs.splice(i, 1); continue; }
+            s.x = s._ox + Math.sin(s._ph + s._life * 0.045) * (3 + t * 14) + t * 10;
+            s.y = s._oy - s._life * s._dr * 1.3;
+            const k = 0.4 + t * 2.0; s.scale.set(k * 1.25, k);
+            s.opacity = 255 * Math.min(1, t * 6) * Math.pow(1 - t, 1.4) * 0.65;
+        }
+    };
+})();
