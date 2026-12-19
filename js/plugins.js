@@ -4,6 +4,7 @@ var $plugins =
 [
 {"name":"Rokudo_CharaMaker","status":true,"description":"[로쿠도무라] 성별·앞머리·뒷머리·머리색을 골라 주인공 외형을 만듭니다.","parameters":{}},
 {"name":"Rokudo_Records","status":true,"description":"[로쿠도무라] 인물 기록(소개 카드)과 메뉴의 「인물 기록」 항목을 추가합니다.","parameters":{}},
+{"name":"Rokudo_Mobile","status":true,"description":"[로쿠도무라] 폰 세로 화면에서 모바일 게임처럼 보이게 합니다(세로 화면·조이스틱·버튼).","parameters":{}},
 {"name":"Rokudo_Boot","status":true,"description":"[로쿠도무라] 쯔꾸르 타이틀을 건너뛰고 바로 시작합니다. 티스토리 시작화면과 신호를 주고받습니다.","parameters":{}},
 {"name":"Rokudo_Menu","status":true,"description":"[로쿠도무라] ESC 메뉴를 소지품·인물 기록·저장·설정·타이틀로 만 남기고 보기 좋게 바꿉니다.","parameters":{}},
 {"name":"Rokudo_Guide","status":true,"description":"[로쿠도무라] 갈 곳을 붉은 화살표로 가리키고, 왼쪽 위에 지금 목표를 적어 둡니다.","parameters":{}}

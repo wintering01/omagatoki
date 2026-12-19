@@ -91,3 +91,75 @@ Scene_Map.prototype.start = function() {
     if (R && !R._tolds) { R._tolds = true; const add = R.add.bind(R); R.add = id => { add(id); tell("rec", { id: id }); }; }
 };
 })();
+
+// ── 쯔꾸르 기본 「로딩 원」 대신 티스토리와 같은 NOW LOADING, 짧은 로딩(0.4초 미만)은 아예 안 띄움 ──
+(() => {
+    const css = document.createElement("style");
+    css.textContent = "#loadingSpinner{position:fixed!important;inset:0!important;margin:0!important;width:auto!important;height:auto!important;z-index:10!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000;pointer-events:none}" +
+        "#loadingSpinnerImage{display:none!important}" +
+        "#loadingSpinner::before{content:'NOW LOADING';color:#d8213a;font:800 14px 'Nanum Myeongjo','Noto Serif JP',serif;letter-spacing:.35em}" +
+        "#loadingSpinner::after{content:'';width:120px;height:2px;background:linear-gradient(90deg,transparent,#d8213a,transparent);background-size:200% 100%;animation:rkldm 1.1s linear infinite}" +
+        "@keyframes rkldm{from{background-position:100% 0}to{background-position:-100% 0}}";
+    (document.head || document.documentElement).appendChild(css);
+    let t = null;
+    const _s = Graphics.startLoading, _e = Graphics.endLoading;
+    Graphics.startLoading = function() {
+        if (t) return;
+        t = setTimeout(() => { t = null; _s.call(Graphics); }, 400);
+    };
+    Graphics.endLoading = function() {
+        if (t) { clearTimeout(t); t = null; }
+        return _e.call(Graphics);
+    };
+})();
+
+// ── 대사·나레이션: 클릭/Z/터치를 누르거나 누르고 있으면 기다림(\| \.)까지 건너뛰고 바로 뜨게 ──
+(() => {
+    const held = () => Input.isPressed("ok") || Input.isPressed("cancel") || TouchInput.isPressed();
+    const _uw = Window_Message.prototype.updateWait;
+    Window_Message.prototype.updateWait = function() {
+        if (this._waitCount > 0 && (this._showFast || this.isTriggered())) { this._waitCount = 0; this._showFast = true; }
+        return _uw.call(this);
+    };
+    const _sw = Window_Message.prototype.startWait;
+    Window_Message.prototype.startWait = function(count) {
+        if (this._showFast) return;
+        _sw.call(this, count);
+    };
+    const _usf = Window_Message.prototype.updateShowFast;
+    Window_Message.prototype.updateShowFast = function() {
+        _usf.call(this);
+        if (!this._showFast && this._textState && held() && this._rkHeld > 6) this._showFast = true;   // 누르고 있으면 빨리감기
+        this._rkHeld = held() ? (this._rkHeld || 0) + 1 : 0;
+    };
+})();
+
+// ── 맵 조명 그림(Kujo_…)은 맵 크기 그대로 깔고 화면을 따라 스크롤 ──
+(() => {
+    const _pp = Sprite_Picture.prototype.updatePosition;
+    Sprite_Picture.prototype.updatePosition = function() {
+        _pp.call(this);
+        const p = this.picture();
+        if (p && /^Kujo_/.test(p.name()) && $gameMap) {
+            this.x = p.x() - $gameMap.displayX() * $gameMap.tileWidth();
+            this.y = p.y() - $gameMap.displayY() * $gameMap.tileHeight();
+        }
+    };
+})();
+
+// ── 맵 위 사물(이벤트)이 내는 효과음은 멀수록 작게, 좌우로 들리게 (시시오도시 등) ──
+(() => {
+    const _pmc = Game_Character.prototype.processMoveCommand;
+    Game_Character.prototype.processMoveCommand = function(command) {
+        if (command.code === Game_Character.ROUTE_PLAY_SE && this instanceof Game_Event && $gamePlayer) {
+            const se = Object.assign({}, command.parameters[0]);
+            const dx = $gameMap.deltaX(this.x, $gamePlayer.x), dy = $gameMap.deltaY(this.y, $gamePlayer.y);
+            const d = Math.hypot(dx, dy), k = Math.max(0, 1 - d / 16);
+            if (k <= 0.02) return;
+            se.volume = Math.round(se.volume * (0.15 + 0.85 * k * k));
+            se.pan = Math.max(-80, Math.min(80, Math.round(dx * 8)));
+            AudioManager.playSe(se); return;
+        }
+        _pmc.call(this, command);
+    };
+})();

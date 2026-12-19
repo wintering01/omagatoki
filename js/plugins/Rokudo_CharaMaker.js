@@ -319,7 +319,8 @@ RCM.UI = {
         const fit = () => {
             const cv = RCM.targetCanvas(), r = cv ? cv.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
             Object.assign(ov.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-            root.style.transform = "scale(" + (r.width / 816) + "," + (r.height / 624) + ")";
+            if (window.RK_POR) { const LW = 420, k = r.width / LW; root.style.width = LW + "px"; root.style.height = (r.height / k) + "px"; root.style.transform = "scale(" + k + ")"; }
+            else { root.style.width = ""; root.style.height = ""; root.style.transform = "scale(" + (r.width / 816) + "," + (r.height / 624) + ")"; }
         };
         window.addEventListener("resize", fit);
         document.body.appendChild(ov); fit();

@@ -154,7 +154,8 @@ class RecOverlay {
     fit() {
         const cv = Graphics._canvas || document.querySelector("canvas"), r = cv.getBoundingClientRect();
         Object.assign(this.ov.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-        this.root.style.transform = "scale(" + (r.width / 816) + "," + (r.height / 624) + ")";
+        if (window.RK_POR) { const LW = 420, k = r.width / LW; this.root.style.width = LW + "px"; this.root.style.height = (r.height / k) + "px"; this.root.style.transform = "scale(" + k + ")"; this.root.classList.add("por"); }
+        else { this.root.style.width = ""; this.root.style.height = ""; this.root.classList.remove("por"); this.root.style.transform = "scale(" + (r.width / 816) + "," + (r.height / 624) + ")"; }
     }
     render() {
         const got = this.slots.filter(x => x).length, id = this.slots[this.i], P = id && PEOPLE[id];
