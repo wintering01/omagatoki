@@ -266,3 +266,47 @@ Scene_Map.prototype.start = function() {
         _ue.call(this);
     };
 })();
+
+// ── 최적화 ⑤ 미리 불러두기: 맵에 들어가고 조금 한가해지면, 다음에 쓸 그림·타일·효과음을 몰래 읽어 둠
+//    (처음 스탠딩이 뜨거나 맵을 넘어갈 때·소리가 처음 날 때 '턱' 걸리는 것 방지)
+(() => {
+    const PICS = ["Akira_stand", "Shinya_stand", "Rk_dusk_mul", "Rk_dusk_add",
+        "Kujo_out_dark", "Kujo_out_glow", "Kujo_path_dark", "Kujo_path_glow", "Kujo_in_dark", "Kujo_in_glow", "Kujo_shin_dark", "Kujo_shin_glow"];
+    const CHARS = ["$Kujo_maid", "$Akira_sit", "$Shinya", "!$Kujo_shishi", "!$Kujo_furin", "!$Kujo_furin2", "!$Kujo_smoke", "$Kujo_koi_r", "$Kujo_koi_w", "$Kujo_koi_k"];
+    const SES = ["rk_door_open", "rk_door_close", "rk_steps", "rk_shishi_pour", "rk_shishi_tok",
+        "v_akira_01", "v_akira_02", "v_akira_03", "v_akira_04", "v_akira_05", "v_akira_06",
+        "v_shinya_01", "v_shinya_02", "v_shinya_02b", "v_shinya_03", "v_shinya_04", "v_shinya_05", "v_shinya_06", "v_shinya_07"];
+    let queued = false;
+    const jobs = [];
+    const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 800 }) : setTimeout(f, 120));
+    const pump = () => { const j = jobs.shift(); if (!j) return; try { j(); } catch (e) {} idle(pump); };
+    const _st = Scene_Map.prototype.start;
+    Scene_Map.prototype.start = function() {
+        _st.call(this);
+        if (queued) return; queued = true;
+        for (const id of [7, 8, 9, 10]) {
+            const t = $dataTilesets[id]; if (!t) continue;
+            t.tilesetNames.forEach(n => n && jobs.push(() => ImageManager.loadTileset(n)));
+        }
+        PICS.forEach(n => jobs.push(() => ImageManager.loadPicture(n)));
+        CHARS.forEach(n => jobs.push(() => ImageManager.loadCharacter(n)));
+        SES.forEach(n => jobs.push(() => AudioManager.loadStaticSe({ name: n, volume: 0, pitch: 100, pan: 0 })));
+        setTimeout(() => idle(pump), 1500);
+    };
+})();
+// 미리 읽어 둔 효과음은 새로 받지 않고 바로 재생
+(() => {
+    const _ps = AudioManager.playSe;
+    AudioManager.playSe = function(se) {
+        if (se && se.name && this.isStaticSe(se)) return this.playStaticSe(se);
+        return _ps.call(this, se);
+    };
+})();
+// 「효과음 정지」 명령이 미리 읽어 둔 목소리·효과음도 멈추게
+(() => {
+    const _stop = AudioManager.stopSe;
+    AudioManager.stopSe = function() {
+        _stop.call(this);
+        for (const b of this._staticBuffers) if (/^(v_|rk_)/.test(b.name)) b.stop();
+    };
+})();
