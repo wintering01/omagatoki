@@ -184,13 +184,14 @@ Scene_Map.prototype.start = function() {
     };
     window.RK_playAt = playAt;
     const ease = t => t * t * t;                       // 처음엔 천천히, 갈수록 빨라짐
-    const frameOf = t => {                             // t: 한 바퀴 안의 프레임 수 → 각도 그림 번호(0=들림 … 11=완전히 기욺)
-        if (t < 200) return Math.min(2, (t / 200) * 2);                       // 물이 차며 조금씩 무거워짐
-        if (t < 220) return 2 + ease((t - 200) / 20) * 9;                     // 휙 기울기
-        if (t < 250) return 11 - Math.sin((t - 220) / 30 * Math.PI) * 0.8;   // 쏟는 동안 살짝 출렁
-        if (t < 258) return 11 - ease((t - 250) / 8) * 11;                    // 빈 통이 탁 떨어져 돌아옴
-        if (t < 272) return Math.sin((t - 258) / 14 * Math.PI) * 1.6;         // 탁 치고 한 번 튕김
-        return 0;
+    const frameOf = t => {                             // 쯔꾸르식: 몇 장만 또각또각 넘김 (부드러운 보간 없음)
+        if (t < 170) return 0;                         // 물 받는 중
+        if (t < 200) return 1;                         // 거의 다 참
+        if (t < 210) return 5;                         // 기울기 1
+        if (t < 220) return 9;                         // 기울기 2
+        if (t < 250) return 11;                        // 쏟는 중
+        if (t < 258) return 5;                         // 돌아오는 중
+        return 0;                                      // 탁!
     };
     const CYCLE = 280;
     const _upd = Game_Event.prototype.update;
@@ -200,8 +201,8 @@ Scene_Map.prototype.start = function() {
         if (!ev || ev.name !== "시시오도시") return;
         this._rkT = ((this._rkT === undefined ? 100 : this._rkT) + 1) % CYCLE;
         const t = this._rkT;
-        if (t === 214) playAt(this, "rk_shishi_pour", 60);
-        if (t === 257) playAt(this, "rk_shishi_tok", 80);
+        if (t === 220) playAt(this, "rk_shishi_pour", 60);
+        if (t === 258) playAt(this, "rk_shishi_tok", 80);
         this._rkFrame = Math.max(0, Math.min(11, Math.round(frameOf(t))));
     };
     const _px = Sprite_Character.prototype.characterPatternX, _py = Sprite_Character.prototype.characterPatternY;
